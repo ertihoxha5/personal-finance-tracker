@@ -37,6 +37,7 @@ const OptionalTools = component('../src/pages/OptionalTools.jsx')
 const ImportTools = component('../src/components/optional/ImportTools.jsx')
 const HistoryTools = component('../src/components/optional/HistoryTools.jsx')
 const ChartTools = component('../src/components/optional/ChartTools.jsx')
+const TransferForm = component('../src/components/accounts/TransferForm.jsx')
 const accounts = [{ id: 1, name: 'Bank' }, { id: 2, name: 'Savings' }]
 const CSV = 'date,amount,category\n2026-11-15,-12.50,food'
 
@@ -150,4 +151,24 @@ test('PNG control downloads with the selected month and number of months', async
     assert.equal(requested, '/api/optional/charts/trend?end=2026-10&months=3')
     assert.equal(downloaded, 'trend-2026-10-3-months.png')
   } finally { dom.window.HTMLAnchorElement.prototype.click = originalClick }
+})
+
+test('transfer requires review before sending precise amounts and rejects currency mismatch', async () => {
+  let submitted = null
+  const sameCurrency = accounts.map((account) => ({ ...account, currency: 'EUR' }))
+  render(React.createElement(TransferForm, { accounts: sameCurrency, onCancel: () => {}, onSubmit: async (body) => { submitted = body; return { ok: true } }, busy: false }))
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '12,50' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }))
+  await screen.findByRole('region', { name: 'Transfer summary' })
+  assert.equal(submitted, null)
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm transfer' }))
+  await waitFor(() => assert.equal(submitted.amount, '12.50'))
+  cleanup()
+  submitted = null
+  render(React.createElement(TransferForm, { accounts: [{ ...sameCurrency[0] }, { ...sameCurrency[1], currency: 'USD' }], onCancel: () => {}, onSubmit: async () => { submitted = {}; return { ok: true } }, busy: false }))
+  fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '12.50' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }))
+  await screen.findByText(/Currency conversion is not supported/)
+  assert.equal(screen.queryByRole('button', { name: 'Confirm transfer' }), null)
+  assert.equal(submitted, null)
 })

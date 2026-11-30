@@ -1,0 +1,23 @@
+{
+  "results": [
+    "dashboard: 1440px, no page overflow",
+    "transactions: 1440px, no page overflow",
+    "budgets: 1440px, no page overflow",
+    "accounts: 1440px, no page overflow",
+    "dashboard: 768px, no page overflow",
+    "transactions: 768px, no page overflow",
+    "budgets: 768px, no page overflow",
+    "accounts: 768px, no page overflow",
+    "dashboard: 375px, no page overflow",
+    "transactions: 375px, no page overflow",
+    "budgets: 375px, no page overflow",
+    "accounts: 375px, no page overflow",
+    "Dashboard add action opens the real transaction form",
+    "Editing retains fields on failure, retries and persists; filtered JSON download matches",
+    "Transaction delete can be cancelled; dialog returns focus",
+    "Budget edit is prefilled and saves; deletion requires confirmation",
+    "Transfer review and atomic backend submission succeed",
+    "Failed reads are distinct from empty data; retry succeeds"
+  ],
+  "browserErrors": []
+}

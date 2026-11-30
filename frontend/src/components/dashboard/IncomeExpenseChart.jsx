@@ -25,14 +25,29 @@ export default function IncomeExpenseChart({ trend }) {
       <h3 id="trend-title">Income vs expenses</h3>
       <div className="chart" aria-hidden="true">
         <ResponsiveContainer width="100%" height={260}>
-          <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <BarChart
+            data={chartData}
+            margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+          >
             <CartesianGrid strokeDasharray="3 3" vertical={false} />
             <XAxis dataKey="label" />
             <YAxis tickFormatter={(value) => `€${value}`} width={64} />
             <Tooltip formatter={(value) => formatEUR(value)} />
             <Legend itemSorter={null} />
-            <Bar dataKey="income" name="Income" fill={INCOME_COLOR} />
-            <Bar dataKey="expenses" name="Expenses" fill={EXPENSE_COLOR} />
+            <Bar
+              dataKey="income"
+              name="Income"
+              fill={INCOME_COLOR}
+              isAnimationActive={false}
+              radius={[3, 3, 0, 0]}
+            />
+            <Bar
+              dataKey="expenses"
+              name="Expenses"
+              fill={EXPENSE_COLOR}
+              isAnimationActive={false}
+              radius={[3, 3, 0, 0]}
+            />
           </BarChart>
         </ResponsiveContainer>
       </div>

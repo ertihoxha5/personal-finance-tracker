@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import PageHeader from '../components/PageHeader.jsx'
+import { Plus, ArrowLeftRight } from 'lucide-react'
 import {
   createAccount,
   createTransfer,
@@ -25,7 +27,10 @@ export default function Accounts() {
   const netWorth = useLoad(getNetWorth, 'net-worth')
   const [selectedId, setSelectedId] = useState(null)
   const transactions = useLoad(
-    () => (selectedId === null ? Promise.resolve(null) : listTransactions(selectedId)),
+    () =>
+      selectedId === null
+        ? Promise.resolve(null)
+        : listTransactions(selectedId),
     selectedId,
   )
 
@@ -65,7 +70,10 @@ export default function Accounts() {
   }
 
   async function handleCreate(values) {
-    const outcome = await mutate(() => createAccount(values), `Created ${values.name.trim()}.`)
+    const outcome = await mutate(
+      () => createAccount(values),
+      `Created ${values.name.trim()}.`,
+    )
     if (outcome.ok) setCreating(false)
     return outcome
   }
@@ -83,12 +91,18 @@ export default function Accounts() {
   }
 
   async function handleRename(id, name) {
-    const outcome = await mutate(() => renameAccount(id, name), `Renamed to ${name.trim()}.`)
+    const outcome = await mutate(
+      () => renameAccount(id, name),
+      `Renamed to ${name.trim()}.`,
+    )
     return outcome
   }
 
   async function handleSaveTransaction(accountId, txId, values) {
-    return mutate(() => updateTransaction(accountId, txId, values), 'Transaction updated.')
+    return mutate(
+      () => updateTransaction(accountId, txId, values),
+      'Transaction updated.',
+    )
   }
 
   async function confirmDelete() {
@@ -96,7 +110,10 @@ export default function Accounts() {
     const outcome =
       kind === 'account'
         ? await mutate(() => deleteAccount(item.id), `Deleted ${item.name}.`)
-        : await mutate(() => deleteTransaction(selectedId, item.id), 'Transaction deleted.')
+        : await mutate(
+            () => deleteTransaction(selectedId, item.id),
+            'Transaction deleted.',
+          )
 
     if (outcome.ok) {
       if (kind === 'account' && item.id === selectedId) setSelectedId(null)
@@ -124,16 +141,26 @@ export default function Accounts() {
     list = (
       <div role="status">
         <span className="sr-only">Loading accounts…</span>
-        <div className="card skeleton skeleton-block short" aria-hidden="true" />
+        <div
+          className="card skeleton skeleton-block short"
+          aria-hidden="true"
+        />
       </div>
     )
   } else if (!hasAccounts) {
     list = (
       <div className="card state-message" role="status">
         <h3>No accounts yet</h3>
-        <p>Add your first account, such as a checking account or a wallet, to start tracking balances.</p>
+        <p>
+          Add your first account, such as a checking account or a wallet, to
+          start tracking balances.
+        </p>
         {!creating && (
-          <button type="button" className="button" onClick={() => setCreating(true)}>
+          <button
+            type="button"
+            className="button"
+            onClick={() => setCreating(true)}
+          >
             Add account
           </button>
         )}
@@ -145,7 +172,11 @@ export default function Accounts() {
         {accounts.status === 'error' && (
           <p className="field-error" role="alert">
             Balances may be out of date: {accounts.error?.message}{' '}
-            <button type="button" className="link-button" onClick={accounts.reload}>
+            <button
+              type="button"
+              className="link-button"
+              onClick={accounts.reload}
+            >
               Try again
             </button>
           </p>
@@ -155,7 +186,9 @@ export default function Accounts() {
           selectedId={selectedId}
           onSelect={setSelectedId}
           onRename={handleRename}
-          onDelete={(account) => setPendingDelete({ kind: 'account', item: account, error: null })}
+          onDelete={(account) =>
+            setPendingDelete({ kind: 'account', item: account, error: null })
+          }
         />
       </div>
     )
@@ -163,21 +196,33 @@ export default function Accounts() {
 
   return (
     <section className="accounts">
-      <div className="page-header">
-        <h2>Accounts</h2>
+      <PageHeader
+        title="Accounts"
+        description="Your accounts, balances and the money moving between them."
+      >
         {hasAccounts && !creating && (
           <div className="button-row button-row-start">
             {accounts.data.length > 1 && !transferring && (
-              <button type="button" className="button button-secondary" onClick={() => setTransferring(true)}>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setTransferring(true)}
+              >
+                <ArrowLeftRight size={15} aria-hidden="true" />
                 Transfer
               </button>
             )}
-            <button type="button" className="button" onClick={() => setCreating(true)}>
+            <button
+              type="button"
+              className="button"
+              onClick={() => setCreating(true)}
+            >
+              <Plus size={15} aria-hidden="true" />
               Add account
             </button>
           </div>
         )}
-      </div>
+      </PageHeader>
 
       <SaveStatus save={save} />
 
@@ -185,7 +230,11 @@ export default function Accounts() {
         {notice && (
           <p className="notice">
             {notice.text}{' '}
-            <button type="button" className="link-button" onClick={() => setNotice(null)}>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => setNotice(null)}
+            >
               Dismiss
             </button>
           </p>
@@ -194,7 +243,13 @@ export default function Accounts() {
 
       {hasAccounts && <NetWorthCard net={netWorth} />}
 
-      {creating && <AccountForm onSubmit={handleCreate} onCancel={() => setCreating(false)} busy={busy} />}
+      {creating && (
+        <AccountForm
+          onSubmit={handleCreate}
+          onCancel={() => setCreating(false)}
+          busy={busy}
+        />
+      )}
       {transferring && hasAccounts && (
         <TransferForm
           accounts={accounts.data}
@@ -214,13 +269,19 @@ export default function Accounts() {
           error={transactions.error}
           onRetry={transactions.reload}
           onSave={handleSaveTransaction}
-          onDelete={(tx) => setPendingDelete({ kind: 'transaction', item: tx, error: null })}
+          onDelete={(tx) =>
+            setPendingDelete({ kind: 'transaction', item: tx, error: null })
+          }
         />
       )}
 
       {pendingDelete && (
         <ConfirmDialog
-          title={pendingDelete.kind === 'account' ? `Delete ${pendingDelete.item.name}?` : 'Delete this transaction?'}
+          title={
+            pendingDelete.kind === 'account'
+              ? `Delete ${pendingDelete.item.name}?`
+              : 'Delete this transaction?'
+          }
           confirmLabel="Delete"
           busy={busy}
           error={pendingDelete.error}
@@ -229,12 +290,15 @@ export default function Accounts() {
         >
           {pendingDelete.kind === 'account' ? (
             <p>
-              This removes the account and its {pendingDelete.item.transactionCount} transaction
-              {pendingDelete.item.transactionCount === 1 ? '' : 's'}. This cannot be undone.
+              This removes the account and its{' '}
+              {pendingDelete.item.transactionCount} transaction
+              {pendingDelete.item.transactionCount === 1 ? '' : 's'}. This
+              cannot be undone.
             </p>
           ) : (
             <p>
-              {pendingDelete.item.description}, {formatEUR(pendingDelete.item.amount, { signed: true })}.
+              {pendingDelete.item.description},{' '}
+              {formatEUR(pendingDelete.item.amount, { signed: true })}.
               {pendingDelete.item.kind === 'transfer'
                 ? ' This also removes the other side of the transfer.'
                 : ''}{' '}

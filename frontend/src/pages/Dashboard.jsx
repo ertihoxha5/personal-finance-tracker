@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { getNetWorth } from '../api/accounts.js'
+import { Link } from 'react-router-dom'
+import { Plus } from 'lucide-react'
+import PageHeader from '../components/PageHeader.jsx'
+import {
+  AccountOverview,
+  BudgetOverview,
+} from '../components/dashboard/FinancialDetails.jsx'
+import { listBudgets } from '../api/budgets.js'
+import { getNetWorth, listAccounts } from '../api/accounts.js'
 import { reportExport } from '../api/exports.js'
 import CsvDownload from '../components/CsvDownload.jsx'
 import { useDashboard } from '../hooks/useDashboard.js'
@@ -10,7 +18,6 @@ import SummaryCards from '../components/dashboard/SummaryCards.jsx'
 import IncomeExpenseChart from '../components/dashboard/IncomeExpenseChart.jsx'
 import CategoryBreakdown from '../components/dashboard/CategoryBreakdown.jsx'
 import RecentTransactions from '../components/dashboard/RecentTransactions.jsx'
-import TopCategories from '../components/dashboard/TopCategories.jsx'
 import {
   DashboardEmpty,
   DashboardError,
@@ -26,40 +33,69 @@ export default function Dashboard() {
   // Re-read on every visit, so it reflects mutations made on the Accounts page.
   const netWorth = useLoad(getNetWorth, 'net-worth')
 
+  const accounts = useLoad(listAccounts, 'dashboard-accounts')
+  const budgets = useLoad(
+    () => (month ? listBudgets(month) : Promise.resolve(null)),
+    month,
+  )
+
   return (
-    <section className="dashboard" aria-labelledby="dashboard-title">
-      <header className="page-header">
-        <h2 id="dashboard-title">Dashboard</h2>
-        <MonthPicker months={months} value={month} onChange={setChosen} disabled={!data} />
-      </header>
-
-      <NetWorthCard net={netWorth} />
-
-      <div className="card">
+    <section className="dashboard" aria-label="Financial overview">
+      <PageHeader
+        title="Overview"
+        description="A clear picture of your money, month by month."
+      >
+        <MonthPicker
+          months={months}
+          value={month}
+          onChange={setChosen}
+          disabled={!data}
+        />
+        <Link className="button" to="/transactions?new=1">
+          <Plus size={15} aria-hidden="true" />
+          Add transaction
+        </Link>
+      </PageHeader>
+      <div className="dashboard-metrics">
+        <NetWorthCard net={netWorth} label="Total balance" />
+        {data && data.month === month && status !== 'error' && (
+          <SummaryCards summary={data.summary} previous={data.previous} />
+        )}
+      </div>
+      {status === 'loading' && <DashboardLoading />}
+      {status === 'error' && (
+        <DashboardError message={error.message} onRetry={retry} />
+      )}
+      {status === 'empty' && <DashboardEmpty month={month} />}
+      {(status === 'success' || status === 'empty') && data.month === month && (
+        <>
+          <div className="dashboard-grid">
+            <IncomeExpenseChart trend={data.trend} />
+            {month && <CategoryBreakdown key={month} month={month} />}
+          </div>
+          <div className="dashboard-secondary">
+            <RecentTransactions transactions={data.recentTransactions} />
+            <div className="dashboard-side">
+              <BudgetOverview budgets={budgets} />
+              <AccountOverview accounts={accounts} />
+            </div>
+          </div>
+        </>
+      )}
+      <details className="card dashboard-export">
+        <summary>Export monthly report</summary>
         <CsvDownload
           key={month}
           defaultFilename={`monthly-report-${month}.csv`}
           label="Download report CSV"
-          disabled={!data || data.month !== month || !['success', 'empty'].includes(status)}
+          disabled={
+            !data ||
+            data.month !== month ||
+            !['success', 'empty'].includes(status)
+          }
           buildExport={() => reportExport(data)}
         />
-      </div>
-
-      {status === 'loading' && <DashboardLoading />}
-      {status === 'error' && <DashboardError message={error.message} onRetry={retry} />}
-      {status === 'empty' && <DashboardEmpty month={month} />}
-      {status === 'success' && (
-        <>
-          <SummaryCards summary={data.summary} previous={data.previous} />
-          <TopCategories categories={data.topCategories} />
-          <div className="dashboard-grid">
-            <IncomeExpenseChart trend={data.trend} />
-          </div>
-          <RecentTransactions transactions={data.recentTransactions} />
-        </>
-      )}
-      {/* Outside the status blocks: any date range can be checked, even if this month is empty. */}
-      {month && <CategoryBreakdown month={month} />}
+      </details>
     </section>
   )
 }

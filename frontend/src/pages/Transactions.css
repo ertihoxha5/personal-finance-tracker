@@ -1,71 +1,109 @@
-.transaction-filters-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+.transaction-filters-page > p {
+  margin: 0;
 }
-
-.transaction-filters-page > p { margin: 0; }
-
-.transaction-filters-page fieldset {
-  margin: 1rem 0;
-  border: 1px solid #9aa5b1;
-  border-radius: 6px;
-  min-width: 0;
+.transaction-filters-page legend {
+  font-weight: 500;
 }
-
-.transaction-filters-page legend { font-weight: 600; }
-
+.category-disclosure {
+  margin: 16px 0;
+}
+.category-disclosure > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted);
+}
 .transaction-filters-page .category-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  gap: 10px 16px;
 }
-
 .transaction-filters-page .category-options label {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.3rem;
+  gap: 7px;
+  font-size: 12px;
 }
-
 .transaction-filters-page .filter-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 1rem;
-  margin-bottom: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
 }
-
-.transaction-filters-page .field { max-width: none; min-width: 0; }
-
+.transaction-filters-page .field {
+  max-width: none;
+  min-width: 0;
+}
 .transaction-filters-page .field input,
 .transaction-filters-page .field select {
   width: 100%;
-  min-width: 0;
-  font: inherit;
-  color: inherit;
-  background: white;
-  border: 1px solid #9aa5b1;
-  border-radius: 6px;
-  padding: 0.5rem;
 }
-
-.transaction-filters-page .field input[aria-invalid='true'] { border: 2px solid #c53030; }
-
 .transaction-filters-page .active-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 6px;
   list-style: none;
   padding: 0;
   margin: 0;
 }
-
 .transaction-filters-page .active-filters li {
-  padding: 0.25rem 0.6rem;
-  background: #eef4fb;
-  border: 1px solid #b8cee5;
-  border-radius: 6px;
+  padding: 3px 9px;
+  background: var(--blue-soft);
+  color: #345ba8;
+  border-radius: 4px;
+  font-size: 11px;
   overflow-wrap: anywhere;
 }
-
-.transaction-filters-page .data-table { min-width: 760px; }
+.transaction-filters-page .data-table {
+  min-width: 810px;
+}
+.active-filter-panel {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  padding: 13px 20px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.active-filter-panel h3 {
+  margin: 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.active-filter-panel p {
+  margin: 0;
+}
+.transaction-description {
+  font-weight: 500;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.category-share-track {
+  height: 4px;
+  width: 110px;
+  max-width: 100%;
+  border-radius: 3px;
+  background: #edf1f7;
+  margin-top: 7px;
+}
+.category-share-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #6d91e2;
+}
+.editor-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .transaction-filters-page .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .active-filter-panel {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}

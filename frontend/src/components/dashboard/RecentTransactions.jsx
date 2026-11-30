@@ -5,7 +5,12 @@ export default function RecentTransactions({ transactions }) {
   return (
     <section className="card" aria-labelledby="recent-title">
       <h3 id="recent-title">Recent transactions</h3>
-      <div className="table-scroll" role="region" aria-labelledby="recent-title" tabIndex={0}>
+      <div
+        className="table-scroll"
+        role="region"
+        aria-labelledby="recent-title"
+        tabIndex={0}
+      >
         <table className="data-table">
           <thead>
             <tr>
@@ -29,7 +34,9 @@ export default function RecentTransactions({ transactions }) {
                   <td>{txn.description}</td>
                   <td>{txn.category.name}</td>
                   <td>{txn.account.name}</td>
-                  <td className={`num amount ${isExpense ? 'amount-expense' : 'amount-income'}`}>
+                  <td
+                    className={`num amount ${isExpense ? 'amount-expense' : 'amount-income'}`}
+                  >
                     {formatEUR(txn.amount, { signed: true })}
                   </td>
                 </tr>
@@ -38,6 +45,11 @@ export default function RecentTransactions({ transactions }) {
           </tbody>
         </table>
       </div>
+      {transactions.length === 0 && (
+        <p className="field-hint">
+          No transactions in this month. Add an income or expense to begin.
+        </p>
+      )}
     </section>
   )
 }

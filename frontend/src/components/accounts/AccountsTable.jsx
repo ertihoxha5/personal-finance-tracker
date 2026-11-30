@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { ACCOUNT_TYPES } from '../../fixtures/accounts.js'
-import { formatEUR } from '../../lib/money.js'
+import { formatMoney } from '../../lib/money.js'
 
-const TYPE_LABELS = Object.fromEntries(ACCOUNT_TYPES.map((t) => [t.value, t.label]))
+const TYPE_LABELS = Object.fromEntries(
+  ACCOUNT_TYPES.map((t) => [t.value, t.label]),
+)
 
 function RenameCell({ account, onRename, onDone }) {
   const [name, setName] = useState(account.name)
@@ -37,11 +39,20 @@ function RenameCell({ account, onRename, onDone }) {
       <button type="submit" className="button button-small" disabled={busy}>
         Save
       </button>
-      <button type="button" className="button button-secondary button-small" onClick={onDone} disabled={busy}>
+      <button
+        type="button"
+        className="button button-secondary button-small"
+        onClick={onDone}
+        disabled={busy}
+      >
         Cancel
       </button>
       {error && (
-        <p id={`rename-${account.id}-error`} className="field-error" role="alert">
+        <p
+          id={`rename-${account.id}-error`}
+          className="field-error"
+          role="alert"
+        >
           {error}
         </p>
       )}
@@ -49,13 +60,21 @@ function RenameCell({ account, onRename, onDone }) {
   )
 }
 
-export default function AccountsTable({ accounts, selectedId, onSelect, onRename, onDelete }) {
+export default function AccountsTable({
+  accounts,
+  selectedId,
+  onSelect,
+  onRename,
+  onDelete,
+}) {
   const [renamingId, setRenamingId] = useState(null)
 
   return (
     <div className="table-scroll">
       <table className="data-table stack-narrow">
-        <caption className="sr-only">Accounts with opening and current balance</caption>
+        <caption className="sr-only">
+          Accounts with opening and current balance
+        </caption>
         <thead>
           <tr>
             <th scope="col">Name</th>
@@ -76,15 +95,27 @@ export default function AccountsTable({ accounts, selectedId, onSelect, onRename
             <tr key={account.id} aria-selected={account.id === selectedId}>
               <th scope="row">
                 {renamingId === account.id ? (
-                  <RenameCell account={account} onRename={onRename} onDone={() => setRenamingId(null)} />
+                  <RenameCell
+                    account={account}
+                    onRename={onRename}
+                    onDone={() => setRenamingId(null)}
+                  />
                 ) : (
                   account.name
                 )}
               </th>
-              <td data-label="Type">{TYPE_LABELS[account.type] ?? account.type}</td>
-              <td className="num" data-label="Opening balance">{formatEUR(account.openingBalance)}</td>
-              <td className={`num ${account.balance.startsWith('-') ? 'amount-expense' : ''}`} data-label="Current balance">
-                {formatEUR(account.balance)}
+              <td data-label="Type">
+                {TYPE_LABELS[account.type] ?? account.type}
+                <span className="currency-label">{account.currency}</span>
+              </td>
+              <td className="num" data-label="Opening balance">
+                {formatMoney(account.openingBalance, account.currency)}
+              </td>
+              <td
+                className={`num ${account.balance.startsWith('-') ? 'amount-expense' : ''}`}
+                data-label="Current balance"
+              >
+                {formatMoney(account.balance, account.currency)}
               </td>
               <td>
                 <div className="row-actions">
@@ -92,7 +123,9 @@ export default function AccountsTable({ accounts, selectedId, onSelect, onRename
                     type="button"
                     className="button button-secondary button-small"
                     aria-pressed={account.id === selectedId}
-                    onClick={() => onSelect(account.id === selectedId ? null : account.id)}
+                    onClick={() =>
+                      onSelect(account.id === selectedId ? null : account.id)
+                    }
                   >
                     Transactions
                     <span className="sr-only"> for {account.name}</span>

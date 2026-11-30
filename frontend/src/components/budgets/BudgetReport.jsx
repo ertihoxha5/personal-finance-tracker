@@ -5,7 +5,8 @@ import { formatEUR } from '../../lib/money.js'
 // fetchBudgetReport(month). Every number and status comes from the server's BudgetReport;
 // the status is a word in its own column, so it never depends on colour.
 
-const differenceText = ({ over, amount }) => `${formatEUR(amount)} ${over ? 'over' : 'under'}`
+const differenceText = ({ over, amount }) =>
+  `${formatEUR(amount)} ${over ? 'over' : 'under'}`
 
 export default function BudgetReport({ month, report, thresholds }) {
   const { data, status, error, reload } = report
@@ -30,22 +31,32 @@ export default function BudgetReport({ month, report, thresholds }) {
   } else if (data.rows.length === 0) {
     body = (
       <p role="status">
-        There are no budgets for {formatMonth(month)}, so there is nothing to compare. Set a budget above or choose
-        another month.
+        There are no budgets for {formatMonth(month)}, so there is nothing to
+        compare. Set a budget above or choose another month.
       </p>
     )
   } else {
     body = (
       <div className="table-scroll" aria-busy={status === 'loading'}>
         <table className="data-table stack-narrow">
-          <caption className="sr-only">Planned and actual spending per budget in {formatMonth(month)}</caption>
+          <caption className="sr-only">
+            Planned and actual spending per budget in {formatMonth(month)}
+          </caption>
           <thead>
             <tr>
               <th scope="col">Category</th>
-              <th scope="col" className="num">Planned</th>
-              <th scope="col" className="num">Actual</th>
-              <th scope="col" className="num">Difference</th>
-              <th scope="col" className="num">Used</th>
+              <th scope="col" className="num">
+                Planned
+              </th>
+              <th scope="col" className="num">
+                Actual
+              </th>
+              <th scope="col" className="num">
+                Difference
+              </th>
+              <th scope="col" className="num">
+                Used
+              </th>
               <th scope="col">Status</th>
             </tr>
           </thead>
@@ -53,12 +64,22 @@ export default function BudgetReport({ month, report, thresholds }) {
             {data.rows.map((row) => (
               <tr key={row.id}>
                 <th scope="row">{row.name}</th>
-                <td className="num" data-label="Planned">{formatEUR(row.planned)}</td>
-                <td className="num" data-label="Actual">{formatEUR(row.actual)}</td>
-                <td className="num" data-label="Difference">{differenceText(row.difference)}</td>
-                <td className="num" data-label="Used">{formatPercent(row.usagePercent)}</td>
+                <td className="num" data-label="Planned">
+                  {formatEUR(row.planned)}
+                </td>
+                <td className="num" data-label="Actual">
+                  {formatEUR(row.actual)}
+                </td>
+                <td className="num" data-label="Difference">
+                  {differenceText(row.difference)}
+                </td>
+                <td className="num" data-label="Used">
+                  {formatPercent(row.usagePercent)}
+                </td>
                 <td data-label="Status">
-                  <span className={`status-tag status-${row.status}`}>{row.statusLabel}</span>
+                  <span className={`status-tag status-${row.status}`}>
+                    {row.statusLabel}
+                  </span>
                 </td>
               </tr>
             ))}
@@ -66,9 +87,15 @@ export default function BudgetReport({ month, report, thresholds }) {
           <tfoot>
             <tr>
               <th scope="row">Total</th>
-              <td className="num" data-label="Planned">{formatEUR(data.totals.planned)}</td>
-              <td className="num" data-label="Actual">{formatEUR(data.totals.actual)}</td>
-              <td className="num" data-label="Difference">{differenceText(data.totals.difference)}</td>
+              <td className="num" data-label="Planned">
+                {formatEUR(data.totals.planned)}
+              </td>
+              <td className="num" data-label="Actual">
+                {formatEUR(data.totals.actual)}
+              </td>
+              <td className="num" data-label="Difference">
+                {differenceText(data.totals.difference)}
+              </td>
               <td />
               <td />
             </tr>
@@ -80,11 +107,21 @@ export default function BudgetReport({ month, report, thresholds }) {
 
   return (
     <section className="card" aria-labelledby="budget-report-title">
-      <h3 id="budget-report-title">Planned versus actual, {formatMonth(month)}</h3>
+      <h3 id="budget-report-title">
+        Planned versus actual, {formatMonth(month)}
+      </h3>
+      {status === 'error' && data && (
+        <p role="alert" className="field-error">
+          Values may be out of date: {error?.message}{' '}
+          <button className="link-button" type="button" onClick={reload}>
+            Try again
+          </button>
+        </p>
+      )}
       {thresholds && (
         <p className="field-hint">
-          Status: OK below {thresholds.warning}% of the plan, Warning from {thresholds.warning}%, Over from{' '}
-          {thresholds.exceeded}%.
+          Status: OK below {thresholds.warning}% of the plan, Warning from{' '}
+          {thresholds.warning}%, Over from {thresholds.exceeded}%.
         </p>
       )}
       {body}

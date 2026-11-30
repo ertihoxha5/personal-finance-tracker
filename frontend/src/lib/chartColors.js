@@ -1,2 +1,2 @@
-export const INCOME_COLOR = '#2f855a'
-export const EXPENSE_COLOR = '#c05621'
+export const INCOME_COLOR = '#238065'
+export const EXPENSE_COLOR = '#b64b4b'

@@ -10,18 +10,29 @@ import SelectField from '../SelectField.jsx'
 // replaces the limit. onSubmit(values) may throw an API error; errors for category, month
 // or limit show under that input (the API uses the same field names).
 
-const CATEGORY_OPTIONS = [{ value: '', label: 'Choose a category…' }, ...toOptions(CATEGORY_LABELS)]
+const CATEGORY_OPTIONS = [
+  { value: '', label: 'Choose a category…' },
+  ...toOptions(CATEGORY_LABELS),
+]
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 
 const RULES = {
   category: (value) => required(value, 'Choose a category.'),
-  month: (value) => (MONTH.test(String(value ?? '')) ? null : 'Choose a month like 2026-11.'),
+  month: (value) =>
+    MONTH.test(String(value ?? '')) ? null : 'Choose a month like 2026-11.',
   limit: positiveDecimal,
 }
 
-export default function BudgetForm({ month, onSubmit }) {
+export default function BudgetForm({ month, onSubmit, budget = null }) {
   const uid = useId()
-  const initialValues = useMemo(() => ({ category: '', month, limit: '' }), [month])
+  const initialValues = useMemo(
+    () => ({
+      category: budget?.category ?? '',
+      month: budget?.month ?? month,
+      limit: budget?.limit ?? '',
+    }),
+    [month, budget],
+  )
   const form = useFormValidation({
     initialValues,
     rules: RULES,
@@ -33,7 +44,12 @@ export default function BudgetForm({ month, onSubmit }) {
   const { values, errors, setValue } = form
 
   return (
-    <form ref={form.formRef} className="card account-form" noValidate onSubmit={form.handleSubmit}>
+    <form
+      ref={form.formRef}
+      className="card account-form"
+      noValidate
+      onSubmit={form.handleSubmit}
+    >
       <h3>Set a budget</h3>
       <PageAlert alert={form.pageAlert} onDismiss={form.dismissAlert} />
       <div className="form-grid">
@@ -65,15 +81,24 @@ export default function BudgetForm({ month, onSubmit }) {
         <MoneyInput
           key={form.generation}
           label="Monthly limit"
+          defaultValue={budget?.limit ?? ''}
           name="limit"
           required
           onChange={(_value, text) => setValue('limit', text)}
           error={errors.limit ?? null}
         />
       </div>
-      <p className="field-hint">Saving a category and month that already has a budget replaces its limit.</p>
+      <p className="field-hint">
+        Saving a category and month that already has a budget replaces its
+        limit.
+      </p>
       <div className="button-row button-row-start">
-        <button type="submit" className="button" disabled={form.submitting} aria-busy={form.submitting}>
+        <button
+          type="submit"
+          className="button"
+          disabled={form.submitting}
+          aria-busy={form.submitting}
+        >
           {form.submitting ? 'Saving…' : 'Save budget'}
         </button>
       </div>

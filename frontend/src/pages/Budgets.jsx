@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import PageHeader from '../components/PageHeader.jsx'
+import AppDialog from '../components/AppDialog.jsx'
+import ConfirmDialog from '../components/accounts/ConfirmDialog.jsx'
 import { listAccounts } from '../api/accounts.js'
 import { fetchBudgetReport } from '../api/budgetReport.js'
 import { deleteBudget, listBudgets, saveBudget } from '../api/budgets.js'
@@ -27,6 +31,9 @@ export default function Budgets() {
   const accounts = useLoad(listAccounts, 'accounts')
   const [save, setSave] = useState({ state: 'idle' })
   const [busy, setBusy] = useState(false)
+  const [editor, setEditor] = useState(null)
+  const [pendingDelete, setPendingDelete] = useState(null)
+  const [deleteError, setDeleteError] = useState('')
   // Warnings returned by the last expense added here: [{ category, month, level, message }]
   const [fresh, setFresh] = useState([])
 
@@ -47,6 +54,7 @@ export default function Budgets() {
   async function handleSave(values) {
     setFresh([])
     await mutate(() => saveBudget(values))
+    setEditor(null)
     if (values.month !== month) setMonth(values.month) // show the month that was just saved
   }
 
@@ -57,12 +65,14 @@ export default function Budgets() {
   }
 
   async function handleDelete(budget) {
+    if (busy) return
     setBusy(true)
     setFresh([])
     try {
       await mutate(() => deleteBudget(budget.month, budget.category))
-    } catch {
-      // SaveStatus already shows the message.
+      setPendingDelete(null)
+    } catch (error) {
+      setDeleteError(error.message)
     } finally {
       setBusy(false)
     }
@@ -84,14 +94,20 @@ export default function Budgets() {
     list = (
       <div role="status">
         <span className="sr-only">Loading budgets…</span>
-        <div className="card skeleton skeleton-block short" aria-hidden="true" />
+        <div
+          className="card skeleton skeleton-block short"
+          aria-hidden="true"
+        />
       </div>
     )
   } else if (data.budgets.length === 0) {
     list = (
       <div className="card state-message" role="status">
         <h3>No budgets for {formatMonth(month)}</h3>
-        <p>Choose a category and a monthly limit above to start tracking your spending.</p>
+        <p>
+          Choose a category and a monthly limit above to start tracking your
+          spending.
+        </p>
       </div>
     )
   } else {
@@ -102,7 +118,11 @@ export default function Budgets() {
             key={budget.category}
             budget={budget}
             thresholds={data.thresholds}
-            onDelete={handleDelete}
+            onDelete={(budget) => {
+              setDeleteError('')
+              setPendingDelete(budget)
+            }}
+            onEdit={setEditor}
             busy={busy}
           />
         ))}
@@ -112,8 +132,10 @@ export default function Budgets() {
 
   return (
     <section className="budgets">
-      <div className="page-header">
-        <h2>Budgets</h2>
+      <PageHeader
+        title="Budgets"
+        description="Give every category a plan. See what is left to spend."
+      >
         <div className="month-picker">
           <label htmlFor="budget-month">Month</label>
           <input
@@ -128,14 +150,19 @@ export default function Budgets() {
             }}
           />
         </div>
-      </div>
+        <button className="button" type="button" onClick={() => setEditor({})}>
+          <Plus size={15} aria-hidden="true" />
+          Create budget
+        </button>
+      </PageHeader>
 
       <SaveStatus save={save} />
 
       {data && (
         <p className="field-hint">
-          You get a warning when a budget reaches {data.thresholds.warning}% of its limit and another at{' '}
-          {data.thresholds.exceeded}%. Only expenses count; income and transfers never use up a budget.
+          You get a warning when a budget reaches {data.thresholds.warning}% of
+          its limit and another at {data.thresholds.exceeded}%. Only expenses
+          count; income and transfers never use up a budget.
         </p>
       )}
 
@@ -145,11 +172,16 @@ export default function Budgets() {
           <ul>
             {fresh.map((warning) => (
               <li key={`${warning.category}-${warning.month}-${warning.level}`}>
-                {warning.message} ({formatMonth(warning.month)}): the {warning.level}% threshold was just passed.
+                {warning.message} ({formatMonth(warning.month)}): the{' '}
+                {warning.level}% threshold was just passed.
               </li>
             ))}
           </ul>
-          <button type="button" className="link-button" onClick={() => setFresh([])}>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => setFresh([])}
+          >
             Dismiss
           </button>
         </div>
@@ -161,22 +193,74 @@ export default function Budgets() {
           <ul>
             {data.warnings.map((warning) => (
               <li key={warning.category}>
-                {categoryLabel(warning.category)}: {warning.message} ({warning.level}% threshold passed)
+                {categoryLabel(warning.category)}: {warning.message} (
+                {warning.level}% threshold passed)
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      <BudgetForm key={month} month={month} onSubmit={handleSave} />
-
       {list}
+      {budgets.status === 'error' && data && (
+        <p role="alert" className="field-error">
+          Budget usage may be out of date: {budgets.error?.message}{' '}
+          <button
+            className="link-button"
+            type="button"
+            onClick={budgets.reload}
+          >
+            Try again
+          </button>
+        </p>
+      )}
 
-      <BudgetReport month={month} report={report} thresholds={data?.thresholds} />
+      <BudgetReport
+        month={month}
+        report={report}
+        thresholds={data?.thresholds}
+      />
 
-      {accounts.data && accounts.data.length > 0 && <SpendForm accounts={accounts.data} onSubmit={handleSpend} />}
+      {accounts.data && accounts.data.length > 0 && (
+        <details className="card form-disclosure">
+          <summary>Record spending against a budget</summary>
+          <SpendForm accounts={accounts.data} onSubmit={handleSpend} />
+        </details>
+      )}
       {accounts.data && accounts.data.length === 0 && (
-        <p className="field-hint">Add an account on the Accounts page to record spending.</p>
+        <p className="field-hint">
+          Add an account on the Accounts page to record spending.
+        </p>
+      )}
+      {editor && (
+        <AppDialog
+          title={editor.category ? 'Edit budget' : 'Create budget'}
+          busy={save.state === 'saving'}
+          onClose={() => setEditor(null)}
+        >
+          <BudgetForm
+            month={month}
+            budget={editor.category ? editor : null}
+            onSubmit={handleSave}
+          />
+        </AppDialog>
+      )}
+      {pendingDelete && (
+        <ConfirmDialog
+          title={`Remove ${categoryLabel(pendingDelete.category)} budget?`}
+          confirmLabel="Remove budget"
+          busy={busy}
+          error={deleteError}
+          onConfirm={() => handleDelete(pendingDelete)}
+          onCancel={() => {
+            if (!busy) setPendingDelete(null)
+          }}
+        >
+          <p>
+            This removes the limit for {formatMonth(pendingDelete.month)}. Your
+            transactions are kept.
+          </p>
+        </ConfirmDialog>
       )}
     </section>
   )
