@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import PageHeader from '../components/PageHeader.jsx'
+import { PageError, PageLoading } from '../components/PageStates.jsx'
 import { Plus, ArrowLeftRight } from 'lucide-react'
 import {
   createAccount,
@@ -129,24 +130,14 @@ export default function Accounts() {
   let list
   if (accounts.status === 'error' && !accounts.data) {
     list = (
-      <div className="card state-message state-error" role="alert">
-        <h3>Something went wrong</h3>
-        <p>{accounts.error?.message}</p>
-        <button type="button" className="button" onClick={accounts.reload}>
-          Try again
-        </button>
-      </div>
+      <PageError
+        message={accounts.error?.message}
+        onRetry={accounts.reload}
+        card
+      />
     )
   } else if (!accounts.data) {
-    list = (
-      <div role="status">
-        <span className="sr-only">Loading accounts…</span>
-        <div
-          className="card skeleton skeleton-block short"
-          aria-hidden="true"
-        />
-      </div>
-    )
+    list = <PageLoading label="Loading accounts…" card />
   } else if (!hasAccounts) {
     list = (
       <div className="card state-message" role="status">

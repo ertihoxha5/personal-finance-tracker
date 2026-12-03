@@ -75,6 +75,42 @@ def test_report_monthly_matches_the_plan_example(run: Run) -> None:
     assert "Compared with 2026-10: no data" in out
 
 
+def test_report_monthly_compares_with_the_previous_month(run: Run) -> None:
+    run("account", "add", "Bank")
+    run("add", "income", "800", "salary", "--date", "2026-10-01")
+    run("add", "expense", "300", "rent", "--date", "2026-10-02")
+    run("add", "income", "900", "salary", "--date", "2026-11-01")
+    run("add", "expense", "400", "rent", "--date", "2026-11-02")
+    code, out, _ = run("report", "monthly", "--month", "2026-11")
+    expected = """\
+Monthly summary 2026-11
+  Income:        900.00 EUR
+  Expenses:      400.00 EUR
+  Net:           500.00 EUR
+  Savings rate:  55.6%
+  Top spending categories:
+    1. rent: 400.00 EUR
+  Compared with 2026-10: net +0.00 EUR (income +100.00, expenses +100.00)"""
+    assert code == 0
+    assert out.rstrip("\n") == expected
+
+
+def test_report_monthly_without_spending_says_so(run: Run) -> None:
+    run("account", "add", "Bank")
+    run("add", "income", "900", "salary", "--date", "2026-11-01")
+    code, out, _ = run("report", "monthly", "--month", "2026-11")
+    expected = """\
+Monthly summary 2026-11
+  Income:        900.00 EUR
+  Expenses:      0.00 EUR
+  Net:           900.00 EUR
+  Savings rate:  100.0%
+  No spending this month.
+  Compared with 2026-10: no data"""
+    assert code == 0
+    assert out.rstrip("\n") == expected
+
+
 @pytest.mark.parametrize(
     "argv",
     [
@@ -106,6 +142,14 @@ def test_invalid_input_gives_a_friendly_error_and_no_traceback(
     assert err.startswith("Error: ")
     assert "Traceback" not in out + err
     assert out == ""
+
+
+def test_a_bad_opening_balance_has_a_friendly_message(run: Run) -> None:
+    code, out, err = run("account", "add", "Bank", "--opening", "abc")
+    assert code == 1
+    assert err == "Error: invalid opening balance 'abc'; enter a number like 120.00\n"
+    assert out == ""
+    assert "Traceback" not in out + err
 
 
 def test_a_failed_command_changes_nothing(run: Run) -> None:

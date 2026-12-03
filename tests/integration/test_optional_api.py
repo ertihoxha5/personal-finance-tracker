@@ -196,6 +196,70 @@ def test_transfer_and_delete_are_paired_history_operations(
     assert len(list(repo.load().all_transactions())) == len(before) + 2
 
 
+def test_a_history_action_without_its_fields_is_rejected(
+    setup: tuple[TestClient, SqliteRepository],
+) -> None:
+    client, _ = setup
+    path = f"/api/optional/history/{start(client)}"
+    response = client.post(path, json={"action": "add"})
+    assert response.status_code == 422
+    body = response.json()
+    assert body["code"] == "command_error"
+    assert body["message"] == "Supply the required fields for this history action."
+    assert body["field"] is None
+    unchanged = client.get(path).json()
+    assert unchanged["can_undo"] is False
+    assert unchanged["can_redo"] is False
+    assert unchanged["reset"] is False
+
+
+def test_history_add_returns_the_budget_warning_it_triggered(
+    setup: tuple[TestClient, SqliteRepository],
+) -> None:
+    client, _ = setup
+    budget = {"category": "food", "month": "2026-11", "limit": "200.00"}
+    assert client.put("/api/budgets", json=budget).status_code == 200
+    path = f"/api/optional/history/{start(client)}"
+
+    def add(amount: str) -> list[object]:
+        body = {
+            "action": "add",
+            "transaction": {
+                "kind": "expense",
+                "account_id": 1,
+                "amount": amount,
+                "date": "2026-11-10",
+                "category": "food",
+                "note": "Budget warning test",
+            },
+        }
+        response = client.post(path, json=body)
+        assert response.status_code == 200, response.text
+        warnings: list[object] = response.json()["warnings"]
+        return warnings
+
+    # The seed already spent 64.50 on food in November, so 100.00 crosses 80%.
+    assert add("100.00") == [
+        {
+            "category": "food",
+            "month": "2026-11",
+            "level": 80,
+            "usage_percent": "82.2",
+            "message": "FOOD budget at 82%",
+        }
+    ]
+    assert add("5.00") == []  # already sent by the crossing expense, so not repeated
+    assert add("40.00") == [
+        {
+            "category": "food",
+            "month": "2026-11",
+            "level": 100,
+            "usage_percent": "104.7",
+            "message": "FOOD budget at 104%",
+        }
+    ]
+
+
 @pytest.mark.parametrize(
     "url", ["categories?start=2026-11-01&end=2026-11-30", "trend?end=2026-11&months=6"]
 )

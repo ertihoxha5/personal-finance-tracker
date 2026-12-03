@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import PageHeader from '../components/PageHeader.jsx'
+import { PageError, PageLoading } from '../components/PageStates.jsx'
 import AppDialog from '../components/AppDialog.jsx'
 import ConfirmDialog from '../components/accounts/ConfirmDialog.jsx'
 import { listAccounts } from '../api/accounts.js'
@@ -82,24 +83,10 @@ export default function Budgets() {
   let list
   if (budgets.status === 'error' && !data) {
     list = (
-      <div className="card state-message state-error" role="alert">
-        <h3>Something went wrong</h3>
-        <p>{budgets.error?.message}</p>
-        <button type="button" className="button" onClick={budgets.reload}>
-          Try again
-        </button>
-      </div>
+      <PageError message={budgets.error?.message} onRetry={budgets.reload} card />
     )
   } else if (!data) {
-    list = (
-      <div role="status">
-        <span className="sr-only">Loading budgets…</span>
-        <div
-          className="card skeleton skeleton-block short"
-          aria-hidden="true"
-        />
-      </div>
-    )
+    list = <PageLoading label="Loading budgets…" card />
   } else if (data.budgets.length === 0) {
     list = (
       <div className="card state-message" role="status">

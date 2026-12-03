@@ -1,9 +1,10 @@
+import datetime as dt
 import logging
 from dataclasses import dataclass
 
 import pytest
 
-from pft.domain.category import AccountType
+from pft.domain.category import AccountType, Category
 from pft.domain.exceptions import (
     AccountNotFoundError,
     CurrencyMismatchError,
@@ -11,11 +12,13 @@ from pft.domain.exceptions import (
     TransactionNotFoundError,
 )
 from pft.domain.money import Money
+from pft.domain.transaction import Expense, Income
 from pft.services.ledger import (
     Ledger,
     LedgerEvent,
     TransactionAdded,
     TransactionRemoved,
+    transactions_in_id_order,
 )
 
 
@@ -160,6 +163,27 @@ def test_all_transactions_walks_every_account_lazily() -> None:
     stream = ledger.all_transactions()
     assert iter(stream) is stream  # a generator-style iterator, not a list
     assert [t.id for t in stream] == [1, 2]
+
+
+def test_transactions_in_id_order_is_the_same_whatever_order_accounts_were_created() -> None:
+    ledger, bank, cash = make_ledger()
+    day = dt.date(2026, 11, 15)
+    # Added out of ID order and across both accounts, so neither the order the accounts were
+    # created in nor the order the transactions were added in gives the ID order.
+    added = [
+        Expense(id=4, account_id=cash, amount=Money.of("8.00"), date=day, category=Category.FOOD),
+        Income(id=2, account_id=bank, amount=Money.of("10.00"), date=day, category=Category.SALARY),
+        Expense(id=3, account_id=bank, amount=Money.of("5.00"), date=day, category=Category.FOOD),
+        Income(id=1, account_id=cash, amount=Money.of("7.00"), date=day, category=Category.SALARY),
+    ]
+    for transaction in added:
+        ledger.add_transaction(transaction.account_id, transaction)
+
+    ordered = transactions_in_id_order(ledger)
+
+    assert [t.id for t in ordered] == sorted(t.id for t in added)
+    assert len(ordered) == len(added)
+    assert {t.id for t in ordered} == {t.id for t in added}
 
 
 def test_observer_can_unsubscribe_itself_while_notified() -> None:

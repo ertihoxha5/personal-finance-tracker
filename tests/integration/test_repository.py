@@ -332,6 +332,13 @@ def test_sqlite_load_does_not_create_a_database(tmp_path: Path) -> None:
     assert not path.exists()
 
 
+def test_sqlite_load_reports_a_corrupt_database_file(tmp_path: Path) -> None:
+    path = tmp_path / "corrupt.sqlite3"
+    path.write_bytes(b"not a database")
+    with pytest.raises(StorageError, match="could not read"):
+        SqliteRepository(path).load()
+
+
 def test_seeded_demo_database_loads_into_a_ledger(tmp_path: Path) -> None:
     path = tmp_path / "demo.sqlite3"
     db.init_db(path, seed=True)

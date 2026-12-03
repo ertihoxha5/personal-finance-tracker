@@ -259,3 +259,18 @@ class Ledger:
                 observer.update(event)
             except Exception:
                 logger.exception("observer %r failed on %s", observer, type(event).__name__)
+
+
+# --- queries on a ledger -----------------------------------------------------------------
+
+
+def transactions_in_id_order(ledger: Ledger) -> list[Transaction]:
+    """Every transaction of the ledger, oldest ID first.
+
+    Accounts iterate in their own order, so the ledger's own order depends on which account
+    comes first, while the file formats and the filters need one order that does not move.
+    The narrowing is needed because an account stores the AccountTransaction
+    protocol, and only a Transaction has ``to_row()``.
+    """
+    found = (t for t in ledger.all_transactions() if isinstance(t, Transaction))
+    return sorted(found, key=lambda t: t.id)

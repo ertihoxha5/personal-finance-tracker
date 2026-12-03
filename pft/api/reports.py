@@ -43,14 +43,17 @@ Store = Annotated[LedgerStore, Depends(get_store)]
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
-def parse_date(text: str, field: str) -> dt.date:
-    """Read 2026-11-05 into a date; anything else is an InvalidDateError for ``field``."""
+def parse_date(text: str, field: str, example: str = "2026-11-05") -> dt.date:
+    """Read 2026-11-05 into a date; anything else is an InvalidDateError for ``field``.
+
+    ``example`` is the form shown in the message, so each route can suggest its own date.
+    """
     if _ISO_DATE.fullmatch(text.strip()):
         try:
             return dt.date.fromisoformat(text.strip())
         except ValueError:
             pass  # e.g. 2026-02-30: the right shape but not a real day
-    raise InvalidDateError(f"invalid date {text!r}; use the form 2026-11-05", field=field)
+    raise InvalidDateError(f"invalid date {text!r}; use the form {example}", field=field)
 
 
 def build_category_report(ledger: Ledger, start: str, end: str) -> dict[str, Any]:

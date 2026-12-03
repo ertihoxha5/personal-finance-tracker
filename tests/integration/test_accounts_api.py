@@ -218,6 +218,15 @@ def test_search_rejects_bad_filters_with_the_error_shape(
     assert response.json()["field"] == field
 
 
+def test_a_bad_date_message_names_the_transaction_route(db_path: Path) -> None:
+    response = make_client(db_path).get("/api/transactions", params={"start": "tomorrow"})
+    assert response.status_code == 422
+    body = response.json()
+    assert body["code"] == "invalid_date"
+    assert body["field"] == "start"
+    assert body["message"] == "invalid date 'tomorrow'; use the form 2026-11-17"
+
+
 def test_search_includes_both_sides_of_a_transfer(tmp_path: Path) -> None:
     path = tmp_path / "t.sqlite3"
     db.init_db(path, seed=True)

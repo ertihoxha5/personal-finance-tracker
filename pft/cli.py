@@ -43,8 +43,8 @@ from pft.services.filters import (
     sort_transactions,
     text_contains,
 )
-from pft.services.ledger import Ledger
-from pft.services.reports import MonthlySummary, parse_month
+from pft.services.ledger import Ledger, transactions_in_id_order
+from pft.services.reports import MonthlySummary, MonthlySummaryData, parse_month
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -150,18 +150,22 @@ def _find_account(ledger: Ledger, reference: str | None) -> Account:
     raise AccountNotFoundError(f"no account named {reference!r}", field="account")
 
 
-def _parse_opening(text: str) -> Money:
+def _parse_money(text: str, *, field: str, label: str, example: str) -> Money:
+    """Money from typed text; the message names the input the user actually typed."""
     try:
         return Money.of(text.strip().replace(",", "."))
     except InvalidAmountError as exc:
         raise InvalidAmountError(
-            f"invalid opening balance {text!r}; enter a number like 120.00", field="opening"
+            f"invalid {label} {text!r}; enter a number like {example}", field=field
         ) from exc
 
 
+def _parse_opening(text: str) -> Money:
+    return _parse_money(text, field="opening", label="opening balance", example="120.00")
+
+
 def _transactions(ledger: Ledger) -> list[Transaction]:
-    found = (t for t in ledger.all_transactions() if isinstance(t, Transaction))
-    return sorted(found, key=lambda t: t.id)
+    return transactions_in_id_order(ledger)
 
 
 def _print_table(
@@ -250,12 +254,7 @@ def _this_month() -> str:
 
 
 def _cmd_budget_set(repo: Repository, args: argparse.Namespace) -> None:
-    try:
-        limit = Money.of(args.limit.strip().replace(",", "."))
-    except InvalidAmountError as exc:
-        raise InvalidAmountError(
-            f"invalid limit {args.limit!r}; enter a number like 200.00", field="limit"
-        ) from exc
+    limit = _parse_money(args.limit, field="limit", label="limit", example="200.00")
     budget = Budget(Category.from_text(args.category), args.month or _this_month(), limit)
     before = repo.load_budgets()
     others = [b for b in before if (b.category, b.month) != (budget.category, budget.month)]
@@ -365,32 +364,42 @@ def _cmd_report_monthly(repo: Repository, args: argparse.Namespace) -> None:
     chosen = args.period or args.month
     year, month = parse_month(chosen) if chosen else (today.year, today.month)
     data = MonthlySummary(repo.load(), year, month).build()
-    totals, previous = data.totals, data.previous
     if args.export:
         period = f"{year:04d}-{month:02d}"
-        rows: list[dict[str, object]] = [
-            {"month": period, "section": "summary", "label": label, "value": value, "unit": unit}
-            for label, value, unit in (
-                ("income", totals.income, totals.income.currency),
-                ("expenses", totals.expenses, totals.expenses.currency),
-                ("net", totals.net, totals.net.currency),
-                ("savingsRate", totals.savings_rate, "%"),
-            )
-        ]
-        rows.extend(
-            {
-                "month": period,
-                "section": "category",
-                "label": item.category.value,
-                "value": item.total,
-                "unit": item.total.currency,
-            }
-            for item in data.categories
-        )
         output = args.out or f"monthly-report-{period}.{args.export.strip().lower()}"
-        path = _export_file(rows, args.export, output)
+        path = _export_file(_monthly_export_rows(data, period), args.export, output)
         print(f"Exported monthly report to {path}")
         return
+    _print_monthly_summary(data, year, month)
+
+
+def _monthly_export_rows(data: MonthlySummaryData, period: str) -> list[dict[str, object]]:
+    """The export rows of a monthly report: the four summary figures, then every category."""
+    rows: list[dict[str, object]] = [
+        {"month": period, "section": "summary", "label": label, "value": value, "unit": unit}
+        for label, value, unit in (
+            ("income", data.totals.income, data.totals.income.currency),
+            ("expenses", data.totals.expenses, data.totals.expenses.currency),
+            ("net", data.totals.net, data.totals.net.currency),
+            ("savingsRate", data.totals.savings_rate, "%"),
+        )
+    ]
+    rows.extend(
+        {
+            "month": period,
+            "section": "category",
+            "label": item.category.value,
+            "value": item.total,
+            "unit": item.total.currency,
+        }
+        for item in data.categories
+    )
+    return rows
+
+
+def _print_monthly_summary(data: MonthlySummaryData, year: int, month: int) -> None:
+    """Print the summary exactly as `report monthly` has always printed it."""
+    totals, previous = data.totals, data.previous
     print(f"Monthly summary {year}-{month:02d}")
     print(f"  Income:        {_money(str(totals.income.amount))}")
     print(f"  Expenses:      {_money(str(totals.expenses.amount))}")

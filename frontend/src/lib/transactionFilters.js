@@ -1,4 +1,5 @@
 import { parseMoneyInput } from './money.js'
+import { categoryLabel, kindLabel } from './labels.js'
 
 export const emptyFilters = () => ({
   categories: [], kind: '', account: '', start: '', end: '', minimum: '', maximum: '', note: '',
@@ -70,4 +71,24 @@ export function selectTransactions(items, filters) {
     filters.sortKey ?? 'date',
     filters.sortDirection === 'desc',
   )
+}
+
+// "Sorted by date, ascending" — the sentence shown under the list.
+export function sortDescription(filters) {
+  const direction = filters.sortDirection === 'desc' ? 'descending' : 'ascending'
+  return `Sorted by ${filters.sortKey}, ${direction}`
+}
+
+// One label per active filter, in the order the form shows them; empty filters are skipped.
+export function activeFilterLabels(filters, accountName) {
+  return [
+    ...filters.categories.map((category) => `Category: ${categoryLabel(category)}`),
+    filters.kind && `Type: ${kindLabel(filters.kind)}`,
+    filters.account && `Account: ${accountName(Number(filters.account))}`,
+    filters.start && `From: ${filters.start}`,
+    filters.end && `To: ${filters.end}`,
+    filters.minimum && `Minimum: ${filters.minimum} EUR`,
+    filters.maximum && `Maximum: ${filters.maximum} EUR`,
+    filters.note.trim() && `Note: ${filters.note.trim()}`,
+  ].filter(Boolean)
 }

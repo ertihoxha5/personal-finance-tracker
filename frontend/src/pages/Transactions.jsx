@@ -6,6 +6,7 @@ import {
 } from '../api/accounts.js'
 import { Plus } from 'lucide-react'
 import PageHeader from '../components/PageHeader.jsx'
+import { PageError, PageLoading } from '../components/PageStates.jsx'
 import ConfirmDialog from '../components/accounts/ConfirmDialog.jsx'
 import TransactionEditor from '../components/transactions/TransactionEditor.jsx'
 import { exportSnapshotReady, transactionExport } from '../api/exports.js'
@@ -27,9 +28,13 @@ import {
   CATEGORY_LABELS,
   KIND_LABELS,
   categoryLabel,
-  kindLabel,
 } from '../lib/labels.js'
-import { emptyFilters, validateFilters } from '../lib/transactionFilters.js'
+import {
+  activeFilterLabels,
+  emptyFilters,
+  sortDescription as describeSort,
+  validateFilters,
+} from '../lib/transactionFilters.js'
 import './Transactions.css'
 
 // Transactions screen (#21). Filtering and sorting run on the server with the Python
@@ -72,20 +77,9 @@ export default function Transactions() {
       ? results.data.rows.map(fromApi)
       : null
   const exportReady = exportSnapshotReady(results, currentQuery, invalid)
-  const sortDescription = `Sorted by ${filters.sortKey}, ${filters.sortDirection === 'desc' ? 'descending' : 'ascending'}`
+  const sortDescription = describeSort(filters)
 
-  const active = [
-    ...filters.categories.map(
-      (category) => `Category: ${categoryLabel(category)}`,
-    ),
-    filters.kind && `Type: ${kindLabel(filters.kind)}`,
-    filters.account && `Account: ${accountName(Number(filters.account))}`,
-    filters.start && `From: ${filters.start}`,
-    filters.end && `To: ${filters.end}`,
-    filters.minimum && `Minimum: ${filters.minimum} EUR`,
-    filters.maximum && `Maximum: ${filters.maximum} EUR`,
-    filters.note.trim() && `Note: ${filters.note.trim()}`,
-  ].filter(Boolean)
+  const active = activeFilterLabels(filters, accountName)
 
   function toggleCategory(category) {
     setFilters((previous) => ({
@@ -191,21 +185,10 @@ export default function Transactions() {
     )
   } else if (results.status === 'error' && !rows) {
     listing = (
-      <div className="state-message state-error" role="alert">
-        <h3>Something went wrong</h3>
-        <p>{results.error?.message}</p>
-        <button type="button" className="button" onClick={results.reload}>
-          Try again
-        </button>
-      </div>
+      <PageError message={results.error?.message} onRetry={results.reload} />
     )
   } else if (!rows) {
-    listing = (
-      <div role="status">
-        <span className="sr-only">Loading transactions…</span>
-        <div className="skeleton skeleton-block short" aria-hidden="true" />
-      </div>
-    )
+    listing = <PageLoading label="Loading transactions…" />
   } else if (rows.length === 0) {
     listing = (
       <div className="state-message" role="status">

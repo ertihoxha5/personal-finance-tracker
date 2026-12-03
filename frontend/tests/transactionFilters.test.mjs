@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { FILTER_TRANSACTIONS as rows } from '../src/fixtures/transactions.js'
-import { emptyFilters, filterTransactions, validateFilters } from '../src/lib/transactionFilters.js'
+import {
+  activeFilterLabels, emptyFilters, filterTransactions, sortDescription, validateFilters,
+} from '../src/lib/transactionFilters.js'
 
 test('reset defaults preserve all rows in their original order', () => {
   assert.deepEqual(filterTransactions(rows, emptyFilters()), rows)
@@ -53,4 +55,49 @@ test('transfer filtering preserves both directions and never mutates source data
     ...emptyFilters(), kind: 'transfer', minimum: '300', maximum: '300',
   }).map((row) => [row.id, row.direction]), [[204, 'out'], [205, 'in']])
   assert.deepEqual(rows, original)
+})
+
+test('sort description names the sort key and the direction', () => {
+  assert.equal(sortDescription(emptyFilters()), 'Sorted by date, ascending')
+  assert.equal(
+    sortDescription({ ...emptyFilters(), sortKey: 'amount', sortDirection: 'desc' }),
+    'Sorted by amount, descending',
+  )
+})
+
+test('active filter labels list every chosen filter in form order', () => {
+  const filters = {
+    ...emptyFilters(), categories: ['food', 'transport'], kind: 'expense', account: '3',
+    start: '2026-11-01', end: '2026-11-30', minimum: '10', maximum: '100', note: '  lunch  ',
+  }
+  assert.deepEqual(activeFilterLabels(filters, (id) => `Everyday ${id}`), [
+    'Category: Food',
+    'Category: Transport',
+    'Type: Expense',
+    'Account: Everyday 3',
+    'From: 2026-11-01',
+    'To: 2026-11-30',
+    'Minimum: 10 EUR',
+    'Maximum: 100 EUR',
+    'Note: lunch',
+  ])
+})
+
+test('the account label asks for a numeric account id', () => {
+  const seen = []
+  activeFilterLabels({ ...emptyFilters(), account: '3' }, (id) => {
+    seen.push(typeof id)
+    return 'x'
+  })
+  assert.deepEqual(seen, ['number'])
+})
+
+test('no filters means no active filter labels', () => {
+  assert.deepEqual(activeFilterLabels({ ...emptyFilters() }, () => 'x'), [])
+})
+
+test('blank filters are skipped while filled ones are kept', () => {
+  assert.deepEqual(activeFilterLabels({
+    ...emptyFilters(), minimum: '10', maximum: '', note: '   ',
+  }, () => 'x'), ['Minimum: 10 EUR'])
 })

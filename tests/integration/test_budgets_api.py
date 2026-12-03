@@ -147,6 +147,18 @@ def test_bad_budgets_use_the_error_shape_and_save_nothing(
     assert client.get("/api/budgets").json()["budgets"] == []
 
 
+def test_a_non_numeric_limit_reports_the_exact_message(client: TestClient) -> None:
+    """The API's copy of the message is pinned, so it cannot drift from the CLI's copy."""
+    response = client.put("/api/budgets", json={**FOOD, "limit": "abc"})
+    assert response.status_code == 422
+    assert response.json() == {
+        "code": "invalid_amount",
+        "message": "invalid limit 'abc'; enter a number like 200.00",
+        "field": "limit",
+    }
+    assert client.get("/api/budgets").json()["budgets"] == []
+
+
 def test_a_bad_month_in_the_query_is_reported(client: TestClient) -> None:
     response = client.get("/api/budgets", params={"month": "11/2026"})
     assert response.status_code == 422 and response.json()["field"] == "month"
@@ -228,3 +240,13 @@ def test_cli_rejects_a_bad_limit(
     monkeypatch.setenv(db.DB_PATH_ENV, str(tmp_path / "cli.sqlite3"))
     assert main(["budget", "set", "food", "0"]) == 1
     assert "more than zero" in capsys.readouterr().err
+
+
+def test_cli_rejects_an_unparseable_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(db.DB_PATH_ENV, str(tmp_path / "cli.sqlite3"))
+    assert main(["budget", "set", "food", "abc"]) == 1
+    captured = capsys.readouterr()
+    assert captured.err == "Error: invalid limit 'abc'; enter a number like 200.00\n"
+    assert captured.out == ""

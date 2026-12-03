@@ -9,12 +9,12 @@ integer ids. Errors are raised as FinanceError and become {code, message, field}
 from __future__ import annotations
 
 import datetime as dt
-import re
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
+from pft.api.reports import parse_date
 from pft.api.store import LedgerStore, get_store
 from pft.domain.account import Account
 from pft.domain.category import AccountType, Category, Kind
@@ -39,7 +39,7 @@ from pft.services.filters import (
     sort_transactions,
     text_contains,
 )
-from pft.services.ledger import Ledger
+from pft.services.ledger import Ledger, transactions_in_id_order
 
 router = APIRouter(prefix="/api", tags=["accounts"])
 Store = Annotated[LedgerStore, Depends(get_store)]
@@ -102,16 +102,9 @@ def transaction_dto(transaction: Transaction) -> dict[str, Any]:
     return row
 
 
-_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-
-
 def _date_param(text: str, field: str) -> dt.date:
-    if _ISO_DATE.fullmatch(text.strip()):
-        try:
-            return dt.date.fromisoformat(text.strip())
-        except ValueError:
-            pass
-    raise InvalidDateError(f"invalid date {text!r}; use the form 2026-11-17", field=field)
+    """A query or body date, reported against ``field``; same rule as the reports."""
+    return parse_date(text, field, example="2026-11-17")
 
 
 def _amount_param(text: str, field: str) -> Money:
@@ -232,10 +225,7 @@ def search_transactions(
         predicates.append(text_contains(q))
 
     def build(ledger: Ledger) -> list[dict[str, Any]]:
-        everything = sorted(
-            (t for t in ledger.all_transactions() if isinstance(t, Transaction)),
-            key=lambda t: t.id,
-        )
+        everything = transactions_in_id_order(ledger)
         try:
             ordered = sort_transactions(
                 apply_filters(everything, *predicates), sort, reverse=direction == "desc"

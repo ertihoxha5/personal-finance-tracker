@@ -27,11 +27,10 @@ from pft.api.accounts import NewTransaction, NewTransfer, transaction_dto
 from pft.api.reports import parse_date
 from pft.api.store import LedgerStore, get_store
 from pft.domain.factory import TransactionFactory
-from pft.domain.transaction import Transaction
 from pft.infrastructure.importer import BankCsvImporter, ImportResult
 from pft.services.budget_monitor import BudgetWarning
 from pft.services.commands import AddCommand, CommandError, DeleteCommand, History, TransferCommand
-from pft.services.ledger import Ledger
+from pft.services.ledger import Ledger, transactions_in_id_order
 from pft.services.reports import CategoryReport, TrendReport, parse_month
 
 router = APIRouter(prefix="/api/optional", tags=["optional tools"])
@@ -63,11 +62,7 @@ def revision(ledger: Ledger, store: LedgerStore) -> str:
             (a.id, a.name, a.type.value, str(a.opening_balance.amount), a.opening_balance.currency)
             for a in sorted(ledger.accounts, key=lambda a: a.id)
         ],
-        "transactions": [
-            t.to_row()
-            for t in sorted(ledger.all_transactions(), key=lambda t: t.id)
-            if isinstance(t, Transaction)
-        ],
+        "transactions": [t.to_row() for t in transactions_in_id_order(ledger)],
         "recurring": [r.to_row() for r in ledger.recurring],
         "budgets": [b.to_row() for b in store.budgets()],
         "ids": [ledger.next_account_id, ledger.next_transaction_id()],
@@ -144,15 +139,61 @@ class HistoryAction(BaseModel):
     transaction_id: int | None = None
 
 
+def _apply_history_action(ledger: Ledger, history: History, body: HistoryAction) -> None:
+    """Run one add/delete/transfer/undo/redo action on the forked history."""
+    if body.action == "add" and body.transaction is not None:
+        item = body.transaction
+        row = TransactionFactory.from_input(
+            item.kind,
+            item.amount,
+            item.category,
+            item.date,
+            item.account_id,
+            item.note,
+            transaction_id=ledger.next_transaction_id(),
+        )
+        history.execute(AddCommand(ledger, row))
+    elif (
+        body.action == "delete" and body.account_id is not None and body.transaction_id is not None
+    ):
+        history.execute(DeleteCommand(ledger, body.account_id, body.transaction_id))
+    elif body.action == "transfer" and body.transfer is not None:
+        item_transfer = body.transfer
+        validated = TransactionFactory.from_input(
+            "expense",
+            item_transfer.amount,
+            "other",
+            item_transfer.date,
+            item_transfer.from_account_id,
+            item_transfer.note,
+            transaction_id=0,
+        )
+        history.execute(
+            TransferCommand(
+                ledger,
+                item_transfer.from_account_id,
+                item_transfer.to_account_id,
+                validated.amount,
+                validated.date,
+                item_transfer.note,
+            )
+        )
+    elif body.action == "undo":
+        history.undo()
+    elif body.action == "redo":
+        history.redo()
+    else:
+        raise CommandError("Supply the required fields for this history action.")
+
+
 @router.post("/history/{token}")
 def change_history(token: str, body: HistoryAction, store: Store) -> dict[str, Any]:
     require("undo")
     with _LOCK:
         session = session_for(store, token)
-        pending: list[Session] = []
         warnings: list[BudgetWarning] = []
 
-        def change(ledger: Ledger) -> None:
+        def change(ledger: Ledger) -> Session:
             current = revision(ledger, store)
             if current != session.revision:
                 # Reject this click; require a refresh before another action.
@@ -161,56 +202,12 @@ def change_history(token: str, body: HistoryAction, store: Store) -> dict[str, A
                 )
             history = session.history.fork(ledger)
             ledger.subscribe(store.budget_monitor(ledger, warnings.append))
-            if body.action == "add" and body.transaction is not None:
-                item = body.transaction
-                row = TransactionFactory.from_input(
-                    item.kind,
-                    item.amount,
-                    item.category,
-                    item.date,
-                    item.account_id,
-                    item.note,
-                    transaction_id=ledger.next_transaction_id(),
-                )
-                history.execute(AddCommand(ledger, row))
-            elif (
-                body.action == "delete"
-                and body.account_id is not None
-                and body.transaction_id is not None
-            ):
-                history.execute(DeleteCommand(ledger, body.account_id, body.transaction_id))
-            elif body.action == "transfer" and body.transfer is not None:
-                item_transfer = body.transfer
-                validated = TransactionFactory.from_input(
-                    "expense",
-                    item_transfer.amount,
-                    "other",
-                    item_transfer.date,
-                    item_transfer.from_account_id,
-                    item_transfer.note,
-                    transaction_id=0,
-                )
-                history.execute(
-                    TransferCommand(
-                        ledger,
-                        item_transfer.from_account_id,
-                        item_transfer.to_account_id,
-                        validated.amount,
-                        validated.date,
-                        item_transfer.note,
-                    )
-                )
-            elif body.action == "undo":
-                history.undo()
-            elif body.action == "redo":
-                history.redo()
-            else:
-                raise CommandError("Supply the required fields for this history action.")
-            pending.append(Session(revision(ledger, store), history))
+            _apply_history_action(ledger, history, body)
+            return Session(revision(ledger, store), history)
 
-        store.write(change)
-        sessions(store)[token] = pending[0]  # save succeeded; now publish history
-        return history_dto(token, pending[0]) | {"warnings": [w.to_dict() for w in warnings]}
+        updated = store.write(change)  # save succeeded; now publish the history
+        sessions(store)[token] = updated
+        return history_dto(token, updated) | {"warnings": [w.to_dict() for w in warnings]}
 
 
 class ImportRequest(BaseModel):

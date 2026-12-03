@@ -5,6 +5,10 @@
 - `net_worth` is a property: the sum of all account balances, zero for an empty ledger.
 - `all_transactions()` uses `itertools.chain.from_iterable`, so it walks every account lazily
   without building a list.
+- `transactions_in_id_order(ledger)` returns every transaction sorted by ID, so the file formats
+  and the filters see one stable order whatever order the accounts were created in; the repository,
+  the CLI and the API all use it. The reports deliberately do not: they aggregate per category, so
+  row order never reaches their output.
 - Account IDs are assigned by the Ledger and never reused, even after `close_account`.
 
 ## Observer pattern with `typing.Protocol`

@@ -65,6 +65,15 @@ def test_bad_dates_return_the_error_shape(
     assert body["field"] == field
 
 
+def test_a_bad_date_message_names_the_report_form(client: TestClient) -> None:
+    response = client.get(URL, params={"start": "tomorrow", "end": "2026-11-30"})
+    assert response.status_code == 422
+    body = response.json()
+    assert body["code"] == "invalid_date"
+    assert body["field"] == "start"
+    assert body["message"] == "invalid date 'tomorrow'; use the form 2026-11-05"
+
+
 def test_missing_date_is_a_422_with_the_error_shape(client: TestClient) -> None:
     response = client.get(URL, params={"start": "2026-11-01"})
     assert response.status_code == 422
